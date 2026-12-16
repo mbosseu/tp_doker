@@ -1,0 +1,7 @@
+.env
+.env.example
+.git
+captures
+README.md
+docker-compose.yml
+Dockerfile

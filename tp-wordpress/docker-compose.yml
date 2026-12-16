@@ -1,0 +1,66 @@
+services:
+  # Base de données : aucun "ports", donc invisible depuis le PC
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - db-data:/var/lib/mysql
+    networks:
+      - wp-net
+    healthcheck:
+      # $$ : la variable est lue dans le conteneur, pas par Compose
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD -e 'SELECT 1' $$MYSQL_DATABASE"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # Site WordPress : image construite avec notre Dockerfile
+  web:
+    build: .
+    image: wp-tp
+    restart: unless-stopped
+    mem_limit: 512m
+    ports:
+      - "3000:80"
+    environment:
+      WORDPRESS_DB_HOST: ${WORDPRESS_DB_HOST}
+      WORDPRESS_DB_NAME: ${WORDPRESS_DB_NAME}
+      WORDPRESS_DB_USER: ${WORDPRESS_DB_USER}
+      WORDPRESS_DB_PASSWORD: ${WORDPRESS_DB_PASSWORD}
+    volumes:
+      - wp-data:/var/www/html
+    networks:
+      - wp-net
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Interface web pour consulter la base
+  phpmyadmin:
+    image: phpmyadmin:5.2
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    environment:
+      PMA_HOST: db
+    networks:
+      - wp-net
+    depends_on:
+      db:
+        condition: service_healthy
+
+networks:
+  wp-net:
+
+# "name" reprend les volumes des niveaux 1 et 2 : l'article est conservé
+volumes:
+  db-data:
+    name: db-data
+  wp-data:
+    name: wp-data
